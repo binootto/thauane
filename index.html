@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Radar de Frequência 📡</title>
+    <!-- Fontes modernas e legíveis -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #0d0618;
+            --bg-deep: #150929;
+            --neon-pink: #ff2a85;
+            --soft-pink: #ff7eb3;
+            --neon-mint: #00ffaa;
+            --text-light: #fff0f7;
+            --glass-bg: rgba(26, 11, 46, 0.78);
+            --glass-border: rgba(255, 42, 133, 0.45);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 45%, #1d0c38 0%, var(--bg-dark) 75%, #07030e 100%);
+            font-family: 'Quicksand', sans-serif;
+            color: var(--text-light);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Grade tecnológica sutil no fundo */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(255, 42, 133, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 42, 133, 0.04) 1px, transparent 1px);
+            background-size: 32px 32px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Botão de Som flutuante no canto superior direito */
+        #audio-toggle {
+            position: fixed;
+            right: max(14px, env(safe-area-inset-right, 14px));
+            top: max(14px, env(safe-area-inset-top, 14px));
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: rgba(30, 14, 54, 0.85);
+            border: 1.5px solid rgba(255, 126, 179, 0.45);
+            color: var(--soft-pink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0 14px rgba(255, 42, 133, 0.25);
+            transition: all 0.25s ease;
+            z-index: 30;
+        }
+
+        #audio-toggle:hover {
+            transform: scale(1.08);
+            border-color: var(--neon-pink);
+            color: #fff;
+            box-shadow: 0 0 18px rgba(255, 42, 133, 0.55);
+        }
+
+        #audio-toggle:active {
+            transform: scale(0.95);
+        }
+
+        /* Área Principal do Jogo (Canvas + Controles centralizados sem cabeçalho) */
+        main {
+            position: relative;
+            z-index: 10;
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: max(16px, env(safe-area-inset-top, 16px)) 12px max(18px, env(safe-area-inset-bottom, 18px));
+            overflow: hidden;
+        }
+
+        /* Barra de Status do Radar */
+        #status-bar {
+            min-height: 42px;
+            max-width: calc(100% - 104px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: rgba(22, 10, 41, 0.72);
+            border: 1px solid rgba(255, 126, 179, 0.28);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            font-size: clamp(0.85rem, 3.4vw, 1rem);
+            font-weight: 700;
+            color: #ffd6e8;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+            transition: all 0.35s ease;
+            margin-top: 2px;
+        }
+
+        #status-bar.alert-found {
+            background: rgba(0, 255, 170, 0.16);
+            border-color: var(--neon-mint);
+            color: var(--neon-mint);
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 0.05em;
+            text-shadow: 0 0 12px rgba(0, 255, 170, 0.75);
+            box-shadow: 0 0 24px rgba(0, 255, 170, 0.35);
+            animation: popScale 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Container Responsivo do Canvas */
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            max-width: 720px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 6px 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+
+        /* Área de Ação Inferior */
+        #bottom-controls {
+            width: 100%;
+            min-height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: env(safe-area-inset-bottom, 6px);
+            z-index: 20;
+        }
+
+        /* Botão Principal Neon */
+        .neon-btn {
+            position: relative;
+            padding: 15px 34px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.95rem, 3.8vw, 1.1rem);
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #ffffff;
+            background: linear-gradient(135deg, #ff2a85 0%, #d81b60 50%, #9c1458 100%);
+            border: 2px solid #ff8ec2;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 
+                0 0 20px rgba(255, 42, 133, 0.65),
+                0 6px 18px rgba(0, 0, 0, 0.45),
+                inset 0 2px 6px rgba(255, 255, 255, 0.4);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.3s ease;
+            animation: pulseGlow 2.2s infinite ease-in-out;
+        }
+
+        .neon-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 
+                0 0 30px rgba(255, 42, 133, 0.9),
+                0 8px 22px rgba(0, 0, 0, 0.55),
+                inset 0 2px 8px rgba(255, 255, 255, 0.55);
+        }
+
+        .neon-btn:active {
+            transform: scale(0.96);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Cartão Romântico Final (posicionado na parte inferior para não cobrir o cachorrinho e a rosa) */
+        #final-card {
+            position: fixed;
+            bottom: max(18px, env(safe-area-inset-bottom, 18px));
+            left: 50%;
+            transform: translateX(-50%) translateY(30px);
+            width: min(92%, 460px);
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1.5px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 20px 22px;
+            text-align: center;
+            box-shadow: 
+                0 12px 40px rgba(0, 0, 0, 0.65),
+                0 0 28px rgba(255, 42, 133, 0.38),
+                inset 0 0 20px rgba(255, 126, 179, 0.12);
+            z-index: 40;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #final-card.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+
+        .card-tag {
+            display: inline-block;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: var(--neon-mint);
+            background: rgba(0, 255, 170, 0.12);
+            border: 1px solid rgba(0, 255, 170, 0.4);
+            padding: 3px 12px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+
+        .card-message {
+            font-size: clamp(0.98rem, 3.8vw, 1.12rem);
+            font-weight: 600;
+            line-height: 1.55;
+            color: #fff5fa;
+            margin-bottom: 16px;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        }
+
+        .replay-btn {
+            padding: 11px 26px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: #fff;
+            background: linear-gradient(135deg, #ff2a85, #b8145a);
+            border: 1.5px solid #ff94c4;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 0 16px rgba(255, 42, 133, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        .replay-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 24px rgba(255, 42, 133, 0.85);
+        }
+
+        .replay-btn:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 18px rgba(255, 42, 133, 0.6), 0 6px 16px rgba(0, 0, 0, 0.45);
+            }
+            50% {
+                transform: scale(1.04);
+                box-shadow: 0 0 32px rgba(255, 42, 133, 0.95), 0 8px 20px rgba(0, 0, 0, 0.55);
+            }
+        }
+
+        @keyframes popScale {
+            0% { transform: scale(0.85); }
+            60% { transform: scale(1.06); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Botão Flutuante de Controle de Som -->
+    <button id="audio-toggle" aria-label="Ativar ou desativar som" title="Som ligado/desligado">
+        <!-- Ícone Som Ligado -->
+        <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <!-- Ícone Som Mudo -->
+        <svg id="icon-sound-off" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+    </button>
+
+    <!-- Palco Principal -->
+    <main>
+        <div id="status-bar">Aguardando inicialização do radar...</div>
+
+        <div id="canvas-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <div id="bottom-controls">
+            <button id="start-btn" class="neon-btn">Iniciar Varredura</button>
+        </div>
+    </main>
+
+    <!-- Cartão Romântico Final -->
+    <div id="final-card" role="dialog" aria-live="polite">
+        <div class="card-tag">100% DE PRECISÃO ✨</div>
+        <p class="card-message">
+            Radar concluído com 100% de precisão! Este cachorrinho trouxe uma rosa especial para você, Thauane. 🌹🐶❤️
+        </p>
+        <button id="replay-btn" class="replay-btn">Jogar Novamente 🔄</button>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API)
+         * Gera bips de sonar, alertas fofos, confirmação de alvo e melodia romântica
+         * sem depender de nenhum arquivo externo.
+         * ============================================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Bip suave a cada volta completa do scanner do radar
+            playRadarSweepPing() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(1180, now + 0.14);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.045, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.26);
+            }
+
+            // Som fofo de sinal encontrado ao tocar no coração
+            playSignalTap(step) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const baseNotes = [587.33, 659.25, 783.99]; // Ré5, Mi5, Sol5
+                const freq = baseNotes[Math.min(step, baseNotes.length - 1)];
+
+                [freq, freq * 1.25].forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const start = now + idx * 0.07;
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, start);
+
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.11, start + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.3);
+                });
+            }
+
+            // Alerta vibrante quando os 3 sinais são calibrados
+            playTargetLocked() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const chord = [523.25, 659.25, 783.99, 1046.50]; // Dó maior brilhante
+
+                chord.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const start = now + i * 0.08;
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.1, start + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.65);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.7);
+                });
+            }
+
+            // Passinho leve e fofo do cachorrinho
+            playStep() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.05);
+
+                gain.gain.setValueAtTime(0.025, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.07);
+            }
+
+            // Melodia romântica estilo caixinha de música na entrega da rosa
+            playRomanticMelody() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.35 },   // C5
+                    { f: 659.25, t: 0.22, d: 0.35 },  // E5
+                    { f: 783.99, t: 0.44, d: 0.35 },  // G5
+                    { f: 987.77, t: 0.66, d: 0.45 },  // B5
+                    { f: 1046.50, t: 0.92, d: 0.65 }, // C6
+                    { f: 880.00, t: 1.32, d: 0.40 },  // A5
+                    { f: 783.99, t: 1.60, d: 0.45 },  // G5
+                    { f: 659.25, t: 1.92, d: 0.45 },  // E5
+                    { f: 783.99, t: 2.25, d: 0.95 }   // G5 sustentado
+                ];
+
+                notes.forEach(note => {
+                    const osc = this.ctx.createOscillator();
+                    const overtone = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    const start = now + note.t;
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(note.f, start);
+
+                    overtone.type = 'triangle';
+                    overtone.frequency.setValueAtTime(note.f * 2, start);
+
+                    gain.gain.setValueAtTime(0.0001, start);
+                    gain.gain.linearRampToValueAtTime(0.095, start + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + note.d);
+
+                    const overGain = this.ctx.createGain();
+                    overGain.gain.setValueAtTime(0.015, start);
+                    overGain.gain.exponentialRampToValueAtTime(0.0001, start + note.d * 0.6);
+
+                    osc.connect(gain);
+                    overtone.connect(overGain);
+                    overGain.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(start);
+                    overtone.start(start);
+                    osc.stop(start + note.d + 0.05);
+                    overtone.stop(start + note.d + 0.05);
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * MOTOR PRINCIPAL DO JOGO
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusBar = document.getElementById('status-bar');
+        const startBtn = document.getElementById('start-btn');
+        const finalCard = document.getElementById('final-card');
+        const replayBtn = document.getElementById('replay-btn');
+        const audioToggle = document.getElementById('audio-toggle');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        const sound = new SoundEngine();
+
+        // Mensagens misteriosas exibidas ao capturar cada um dos 3 sinais
+        const SIGNAL_MESSAGES = [
+            'Sinal detectado... 📡',
+            'Calibrando frequência... ✨',
+            'Identificando alvo... 💓'
+        ];
+
+        // Estado global da aplicação
+        const state = {
+            phase: 'IDLE', // IDLE | SCANNING | TRANSITION | DELIVERY | CELEBRATION
+            width: 0,
+            height: 0,
+            dpr: 1,
+            radarAngle: 0,
+            radarSpeed: 1.15,
+            lastSweepCycle: 0,
+            signalsFound: 0,
+            totalSignals: 3,
+            activeSignal: null,
+            signalSpawnTimer: 0,
+            transitionProgress: 0,
+            dogProgress: 0,
+            dogWalkCycle: 0,
+            lastStepSound: 0,
+            roseDelivered: false,
+            floatingTexts: [],
+            particles: [],
+            confetti: [],
+            confettiSprites: [],
+            stars: [],
+            lastTime: 0
+        };
+
+        /**
+         * Pré-renderiza sprites vetoriais de corações e pétalas em canvases offscreen
+         * para garantir renderização ultra leve e fluida a 60fps constantes.
+         */
+        function buildConfettiSprites() {
+            if (state.confettiSprites.length > 0) return;
+
+            const definitions = [
+                { type: 'heart', color: '#ff2a85', highlight: '#ff94c4' },
+                { type: 'heart', color: '#ff5ca8', highlight: '#ffd6e8' },
+                { type: 'heart', color: '#e6194b', highlight: '#ff7597' },
+                { type: 'petal', color: '#ff3b7f', highlight: '#ff85b3' },
+                { type: 'petal', color: '#d90429', highlight: '#ff4d6d' },
+                { type: 'petal', color: '#ff7eb3', highlight: '#ffe5f0' },
+                { type: 'sparkle', color: '#ffd166', highlight: '#ffffff' }
+            ];
+
+            definitions.forEach(def => {
+                const off = document.createElement('canvas');
+                const size = 48;
+                off.width = size;
+                off.height = size;
+                const octx = off.getContext('2d');
+                octx.translate(size / 2, size / 2);
+
+                if (def.type === 'heart') {
+                    octx.shadowColor = def.color;
+                    octx.shadowBlur = 6;
+                    octx.fillStyle = def.color;
+                    octx.beginPath();
+                    const s = 18;
+                    octx.moveTo(0, -s * 0.25);
+                    octx.bezierCurveTo(0, -s * 0.7, -s * 0.85, -s * 0.7, -s * 0.85, -s * 0.15);
+                    octx.bezierCurveTo(-s * 0.85, s * 0.4, 0, s * 0.75, 0, s * 0.95);
+                    octx.bezierCurveTo(0, s * 0.75, s * 0.85, s * 0.4, s * 0.85, -s * 0.15);
+                    octx.bezierCurveTo(s * 0.85, -s * 0.7, 0, -s * 0.7, 0, -s * 0.25);
+                    octx.fill();
+
+                    // Brilho sutil na curva superior esquerda
+                    octx.fillStyle = def.highlight;
+                    octx.beginPath();
+                    octx.ellipse(-s * 0.36, -s * 0.28, 3.2, 1.8, -0.5, 0, Math.PI * 2);
+                    octx.fill();
+                } else if (def.type === 'petal') {
+                    octx.shadowColor = def.color;
+                    octx.shadowBlur = 5;
+                    const grad = octx.createLinearGradient(-10, -14, 10, 14);
+                    grad.addColorStop(0, def.highlight);
+                    grad.addColorStop(0.55, def.color);
+                    grad.addColorStop(1, '#800f2f');
+                    octx.fillStyle = grad;
+
+                    // Formato orgânico de pétala de rosa
+                    octx.beginPath();
+                    octx.moveTo(0, -15);
+                    octx.bezierCurveTo(13, -10, 14, 7, 0, 15);
+                    octx.bezierCurveTo(-14, 7, -13, -10, 0, -15);
+                    octx.fill();
+                } else {
+                    // Estrelinha brilhante
+                    octx.shadowColor = def.color;
+                    octx.shadowBlur = 8;
+                    octx.fillStyle = def.highlight;
+                    octx.beginPath();
+                    for (let i = 0; i < 4; i++) {
+                        const a = (i * Math.PI) / 2;
+                        octx.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+                        octx.lineTo(Math.cos(a + Math.PI / 4) * 3.5, Math.sin(a + Math.PI / 4) * 3.5);
+                    }
+                    octx.closePath();
+                    octx.fill();
+                }
+
+                state.confettiSprites.push(off);
+            });
+        }
+
+        /**
+         * Ajusta resolução do Canvas com suporte a telas Retina/High-DPI
+         */
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+            state.width = Math.max(260, rect.width);
+            state.height = Math.max(260, rect.height);
+
+            canvas.width = Math.floor(state.width * state.dpr);
+            canvas.height = Math.floor(state.height * state.dpr);
+            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+            // Reposicionaestrelas de fundo
+            if (state.stars.length === 0) {
+                for (let i = 0; i < 42; i++) {
+                    state.stars.push({
+                        x: Math.random(),
+                        y: Math.random(),
+                        r: 0.7 + Math.random() * 1.6,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+        }
+
+        function getRadarGeometry() {
+            const cx = state.width / 2;
+            const cy = state.height / 2;
+            const maxRadius = Math.min(state.width, state.height) * 0.43;
+            return { cx, cy, radius: Math.max(95, maxRadius) };
+        }
+
+        function spawnSignal() {
+            const { radius } = getRadarGeometry();
+            const angle = Math.random() * Math.PI * 2;
+            const dist = radius * (0.25 + Math.random() * 0.55);
+
+            state.activeSignal = {
+                relX: Math.cos(angle) * dist,
+                relY: Math.sin(angle) * dist,
+                scale: 0.1,
+                pulsePhase: 0,
+                hitRadius: 34
+            };
+        }
+
+        function spawnFloatingText(x, y, text) {
+            state.floatingTexts.push({
+                x,
+                y,
+                text,
+                vy: -38,
+                life: 0,
+                maxLife: 1.35,
+                alpha: 1
+            });
+        }
+
+        function createBurst(x, y, color, count = 20) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 50 + Math.random() * 160;
+                state.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 2.2 + Math.random() * 3.4,
+                    color: i % 3 === 0 ? '#ffffff' : color,
+                    life: 0,
+                    maxLife: 0.55 + Math.random() * 0.45,
+                    alpha: 1
+                });
+            }
+        }
+
+        function updateStatus(text, isAlert = false) {
+            statusBar.textContent = text;
+            if (isAlert) {
+                statusBar.classList.add('alert-found');
+            } else {
+                statusBar.classList.remove('alert-found');
+            }
+        }
+
+        /**
+         * Inicia chuva contínua de corações e pétalas na tela final com física orgânica
+         */
+        function launchCelebrationConfetti() {
+            buildConfettiSprites();
+            state.confetti = [];
+
+            const count = state.width < 520 ? 58 : 80;
+            for (let i = 0; i < count; i++) {
+                // Camada de profundidade (0.55 = fundo mais lento, 1.15 = frente mais rápida)
+                const depth = 0.55 + Math.random() * 0.6;
+                state.confetti.push({
+                    x: Math.random() * state.width,
+                    y: -30 - Math.random() * state.height * 1.1,
+                    vy: (48 + Math.random() * 62) * depth,
+                    driftX: (Math.random() - 0.5) * 18,
+                    swayAmp: (18 + Math.random() * 34) * depth,
+                    swayFreq: 1.4 + Math.random() * 1.6,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 2.2,
+                    flipPhase: Math.random() * Math.PI * 2,
+                    flipSpeed: 2.0 + Math.random() * 2.8,
+                    scale: (0.48 + Math.random() * 0.42) * depth,
+                    alpha: Math.min(1, 0.5 + depth * 0.45),
+                    spriteIndex: Math.floor(Math.random() * state.confettiSprites.length)
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * TRANSIÇÕES DE FASE DO JOGO
+         * ============================================================================
+         */
+        function startScanning() {
+            sound.init();
+            sound.playRadarSweepPing();
+
+            state.phase = 'SCANNING';
+            state.radarSpeed = 2.35;
+            state.signalsFound = 0;
+            state.floatingTexts = [];
+            state.particles = [];
+
+            startBtn.classList.add('hidden');
+            updateStatus('Toque nos sinais pulsantes (0/3) 💓');
+            spawnSignal();
+        }
+
+        function handleSignalCapture(x, y) {
+            sound.playSignalTap(state.signalsFound);
+            createBurst(x, y, '#ff5ca8', 22);
+
+            const msg = SIGNAL_MESSAGES[state.signalsFound] || 'Sinal calibrado! ✨';
+            spawnFloatingText(x, y - 16, msg);
+
+            state.signalsFound++;
+            state.activeSignal = null;
+
+            if (state.signalsFound < state.totalSignals) {
+                updateStatus(`Toque nos sinais pulsantes (${state.signalsFound}/3) 💓`);
+                state.signalSpawnTimer = 0.28;
+            } else {
+                triggerTargetFound();
+            }
+        }
+
+        function triggerTargetFound() {
+            state.phase = 'TRANSITION';
+            state.activeSignal = null;
+            state.transitionProgress = 0;
+            sound.playTargetLocked();
+            updateStatus('ALVO ENCONTRADO: THAUANE! ❤️', true);
+
+            // Explosão comemorativa no centro do radar
+            createBurst(state.width / 2, state.height / 2, '#00ffaa', 32);
+        }
+
+        function completeDelivery() {
+            if (state.roseDelivered) return;
+            state.roseDelivered = true;
+            state.phase = 'CELEBRATION';
+
+            sound.playRomanticMelody();
+            createBurst(state.width / 2, state.height * 0.44, '#ff2a85', 36);
+            launchCelebrationConfetti();
+
+            setTimeout(() => {
+                finalCard.classList.add('visible');
+            }, 650);
+        }
+
+        function resetGame() {
+            sound.init();
+            sound.playRadarSweepPing();
+
+            finalCard.classList.remove('visible');
+            state.phase = 'IDLE';
+            state.radarSpeed = 1.15;
+            state.signalsFound = 0;
+            state.activeSignal = null;
+            state.transitionProgress = 0;
+            state.dogProgress = 0;
+            state.roseDelivered = false;
+            state.floatingTexts = [];
+            state.particles = [];
+            state.confetti = [];
+
+            updateStatus('Aguardando inicialização do radar...', false);
+            startBtn.classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * ATUALIZAÇÃO LÓGICA (60 FPS)
+         * ============================================================================
+         */
+        function update(dt) {
+            const timeSec = performance.now() * 0.001;
+
+            // Rotação do feixe do radar nas fases iniciais
+            if (state.phase === 'IDLE' || state.phase === 'SCANNING') {
+                state.radarAngle += state.radarSpeed * dt;
+                const currentCycle = Math.floor(state.radarAngle / (Math.PI * 2));
+                if (currentCycle > state.lastSweepCycle) {
+                    state.lastSweepCycle = currentCycle;
+                    if (state.phase === 'SCANNING') {
+                        sound.playRadarSweepPing();
+                    }
+                }
+            }
+
+            // Spawn e animação do sinal pulsante
+            if (state.phase === 'SCANNING') {
+                if (!state.activeSignal) {
+                    state.signalSpawnTimer -= dt;
+                    if (state.signalSpawnTimer <= 0) {
+                        spawnSignal();
+                    }
+                } else {
+                    state.activeSignal.scale = Math.min(1, state.activeSignal.scale + dt * 4.5);
+                    state.activeSignal.pulsePhase += dt * 5.2;
+                }
+            }
+
+            // Transição do radar para a pista iluminada
+            if (state.phase === 'TRANSITION') {
+                state.transitionProgress += dt * 0.95;
+                if (state.transitionProgress >= 1) {
+                    state.transitionProgress = 1;
+                    state.phase = 'DELIVERY';
+                    state.dogProgress = 0;
+                }
+            }
+
+            // Caminhada do cachorrinho até o alvo no centro
+            if (state.phase === 'DELIVERY') {
+                state.dogProgress += dt * 0.34;
+                state.dogWalkCycle += dt * 13;
+
+                if (timeSec - state.lastStepSound > 0.26) {
+                    state.lastStepSound = timeSec;
+                    sound.playStep();
+                }
+
+                if (state.dogProgress >= 1) {
+                    state.dogProgress = 1;
+                    completeDelivery();
+                }
+            }
+
+            // Atualiza mensagens flutuantes
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.life += dt;
+                ft.y += ft.vy * dt;
+                ft.alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+                if (ft.life >= ft.maxLife) {
+                    state.floatingTexts.splice(i, 1);
+                }
+            }
+
+            // Atualiza partículas
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.life += dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.95;
+                p.vy *= 0.95;
+                p.alpha = Math.max(0, 1 - p.life / p.maxLife);
+                if (p.life >= p.maxLife) {
+                    state.particles.splice(i, 1);
+                }
+            }
+
+            // Atualiza chuva de corações e pétalas com movimento pendular e giro 3D
+            if (state.confetti.length > 0) {
+                for (let i = 0; i < state.confetti.length; i++) {
+                    const c = state.confetti[i];
+                    c.swayPhase += dt * c.swayFreq;
+                    c.flipPhase += dt * c.flipSpeed;
+
+                    // Velocidade horizontal derivada do balanço suave (efeito folha caindo)
+                    const swayVx = Math.cos(c.swayPhase) * c.swayAmp;
+                    c.x += (c.driftX + swayVx) * dt;
+                    c.y += c.vy * dt;
+
+                    // Inclinação acompanha naturalmente o balanço lateral
+                    c.rot += c.vRot * dt + Math.sin(c.swayPhase) * 0.015;
+
+                    // Reposiciona suavemente no topo quando sai da tela
+                    if (c.y > state.height + 35) {
+                        c.y = -30;
+                        c.x = Math.random() * state.width;
+                    }
+                    if (c.x < -35) c.x = state.width + 35;
+                    if (c.x > state.width + 35) c.x = -35;
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * RENDERIZAÇÃO VISUAL NO CANVAS
+         * ============================================================================
+         */
+        function drawHeart(ctx, x, y, size, fillColor, strokeColor = null, glowColor = null) {
+            ctx.save();
+            ctx.translate(x, y);
+            if (glowColor) {
+                ctx.shadowColor = glowColor;
+                ctx.shadowBlur = 16;
+            }
+            ctx.beginPath();
+            const topCurveHeight = size * 0.3;
+            ctx.moveTo(0, topCurveHeight);
+            ctx.bezierCurveTo(0, 0, -size / 2, 0, -size / 2, topCurveHeight);
+            ctx.bezierCurveTo(-size / 2, (size + topCurveHeight) / 2, 0, (size + topCurveHeight) / 1.45, 0, size);
+            ctx.bezierCurveTo(0, (size + topCurveHeight) / 1.45, size / 2, (size + topCurveHeight) / 2, size / 2, topCurveHeight);
+            ctx.bezierCurveTo(size / 2, 0, 0, 0, 0, topCurveHeight);
+            ctx.closePath();
+
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+            if (strokeColor) {
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = strokeColor;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * Desenha o Radar Circular Neon
+         */
+        function drawRadar(alpha = 1, scale = 1) {
+            if (alpha <= 0.01) return;
+            const { cx, cy, radius } = getRadarGeometry();
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
+
+            // Fundo circular do radar com gradiente profundo
+            const bgGrad = ctx.createRadialGradient(0, 0, radius * 0.05, 0, 0, radius);
+            bgGrad.addColorStop(0, 'rgba(42, 13, 74, 0.88)');
+            bgGrad.addColorStop(0.75, 'rgba(20, 7, 42, 0.92)');
+            bgGrad.addColorStop(1, 'rgba(255, 42, 133, 0.22)');
+
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fillStyle = bgGrad;
+            ctx.fill();
+
+            // Anéis concêntricos
+            const rings = 4;
+            for (let i = 1; i <= rings; i++) {
+                const r = (radius / rings) * i;
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.strokeStyle = i === rings
+                    ? 'rgba(255, 42, 133, 0.85)'
+                    : 'rgba(255, 126, 179, 0.24)';
+                ctx.lineWidth = i === rings ? 2.5 : 1.2;
+                if (i === rings) {
+                    ctx.shadowColor = '#ff2a85';
+                    ctx.shadowBlur = 18;
+                } else {
+                    ctx.shadowBlur = 0;
+                }
+                ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+
+            // Linhas cruzadas (eixos e diagonais)
+            ctx.strokeStyle = 'rgba(255, 126, 179, 0.16)';
+            ctx.lineWidth = 1;
+            for (let a = 0; a < Math.PI; a += Math.PI / 4) {
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * -radius, Math.sin(a) * -radius);
+                ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+                ctx.stroke();
+            }
+
+            // Marcações de graus na borda externa
+            for (let deg = 0; deg < 360; deg += 15) {
+                const rad = (deg * Math.PI) / 180;
+                const inner = deg % 45 === 0 ? radius - 9 : radius - 5;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(rad) * inner, Math.sin(rad) * inner);
+                ctx.lineTo(Math.cos(rad) * radius, Math.sin(rad) * radius);
+                ctx.strokeStyle = deg % 45 === 0 ? 'rgba(255, 126, 179, 0.65)' : 'rgba(255, 126, 179, 0.25)';
+                ctx.lineWidth = deg % 45 === 0 ? 1.8 : 1;
+                ctx.stroke();
+            }
+
+            // Feixe giratório (Scanner cônico neon)
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, radius - 1.5, 0, Math.PI * 2);
+            ctx.clip();
+
+            const sweepSpan = Math.PI * 0.42;
+            const steps = 28;
+            for (let i = 0; i < steps; i++) {
+                const t0 = i / steps;
+                const t1 = (i + 1) / steps;
+                const a0 = state.radarAngle - sweepSpan * (1 - t0);
+                const a1 = state.radarAngle - sweepSpan * (1 - t1);
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, radius, a0, a1);
+                ctx.closePath();
+                ctx.fillStyle = `rgba(255, 42, 133, ${t1 * 0.34})`;
+                ctx.fill();
+            }
+
+            // Linha principal brilhante do scanner
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(state.radarAngle) * radius, Math.sin(state.radarAngle) * radius);
+            ctx.strokeStyle = '#ff94c4';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = '#ff2a85';
+            ctx.shadowBlur = 14;
+            ctx.stroke();
+            ctx.restore();
+
+            // Ponto central do radar
+            ctx.beginPath();
+            ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff94c4';
+            ctx.shadowColor = '#ff2a85';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Sinal pulsante interativo (Coração)
+            if (state.phase === 'SCANNING' && state.activeSignal) {
+                const sig = state.activeSignal;
+                const pulse = 1 + Math.sin(sig.pulsePhase) * 0.16;
+                const ringExpand = (sig.pulsePhase % (Math.PI * 2)) / (Math.PI * 2);
+
+                // Ondas expansivas ao redor do coração
+                ctx.beginPath();
+                ctx.arc(sig.relX, sig.relY, 12 + ringExpand * 26, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(255, 92, 168, ${(1 - ringExpand) * 0.75})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Coração alvo
+                const heartSize = 26 * sig.scale * pulse;
+                drawHeart(
+                    ctx,
+                    sig.relX,
+                    sig.relY - heartSize * 0.45,
+                    heartSize,
+                    '#ff2a85',
+                    '#ffffff',
+                    '#ff2a85'
+                );
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * Desenha a Pista Iluminada, o Destino ("Thauane ✨") e o Cachorrinho com a Rosa
+         */
+        function drawDeliveryScene(alpha = 1) {
+            if (alpha <= 0.01) return;
+
+            const isMobile = state.width < 520;
+            const pathY = isMobile ? state.height * 0.43 : state.height * 0.48;
+            const targetX = isMobile ? state.width * 0.67 : state.width * 0.63;
+            const startX = -55;
+            const endDogX = targetX - (isMobile ? 54 : 68);
+            const currentDogX = startX + (endDogX - startX) * easeOutCubic(state.dogProgress);
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            // Trilha luminosa no chão
+            const trackLeft = Math.max(24, state.width * 0.08);
+            const trackRight = Math.min(state.width - 24, state.width * 0.92);
+
+            const trackGrad = ctx.createLinearGradient(trackLeft, pathY, trackRight, pathY);
+            trackGrad.addColorStop(0, 'rgba(255, 42, 133, 0.08)');
+            trackGrad.addColorStop(0.5, 'rgba(255, 126, 179, 0.45)');
+            trackGrad.addColorStop(1, 'rgba(0, 255, 170, 0.55)');
+
+            ctx.beginPath();
+            ctx.moveTo(trackLeft, pathY + 28);
+            ctx.lineTo(trackRight, pathY + 28);
+            ctx.strokeStyle = trackGrad;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.shadowColor = '#ff2a85';
+            ctx.shadowBlur = 14;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Pegadas fofas de patinha atrás do cachorro
+            const pawSpacing = 34;
+            for (let px = trackLeft + 18; px < currentDogX - 18; px += pawSpacing) {
+                ctx.fillStyle = 'rgba(255, 126, 179, 0.35)';
+                ctx.beginPath();
+                ctx.arc(px, pathY + 22, 3.2, 0, Math.PI * 2);
+                ctx.arc(px + 6, pathY + 25, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Alvo no destino: Nome "Thauane" iluminado com aura romântica
+            const targetPulse = 1 + Math.sin(performance.now() * 0.005) * 0.05;
+            ctx.save();
+            ctx.translate(targetX, pathY - 8);
+            ctx.scale(targetPulse, targetPulse);
+
+            // Aura circular atrás do nome
+            const auraGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 64);
+            auraGrad.addColorStop(0, 'rgba(255, 42, 133, 0.42)');
+            auraGrad.addColorStop(0.6, 'rgba(0, 255, 170, 0.14)');
+            auraGrad.addColorStop(1, 'rgba(255, 42, 133, 0)');
+            ctx.fillStyle = auraGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, 64, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Coração flutuante acima do nome
+            drawHeart(ctx, 0, -48, 22, '#ff2a85', '#ffd6e8', '#ff2a85');
+
+            // Nome Thauane
+            ctx.font = `900 ${isMobile ? '22px' : '27px'} "Orbitron", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#ff2a85';
+            ctx.shadowBlur = 18;
+            ctx.fillText('Thauane', 0, -4);
+
+            // Sub-etiqueta de alvo
+            ctx.font = `700 ${isMobile ? '11px' : '12px'} "Quicksand", sans-serif`;
+            ctx.fillStyle = '#00ffaa';
+            ctx.shadowColor = '#00ffaa';
+            ctx.shadowBlur = 10;
+            ctx.fillText('ALVO CONFIRMADO ✨', 0, 20);
+            ctx.restore();
+
+            // Desenha o cachorrinho fofo caminhando com a rosa na boca
+            const isWalking = state.phase === 'DELIVERY' && state.dogProgress < 0.99;
+            drawCutePuppyWithRose(
+                ctx,
+                currentDogX,
+                pathY + 4,
+                isMobile ? 0.92 : 1.08,
+                isWalking,
+                state.dogWalkCycle,
+                state.roseDelivered
+            );
+
+            ctx.restore();
+        }
+
+        /**
+         * Desenha um cachorrinho super fofo em Canvas puro segurando uma rosa vermelha
+         */
+        function drawCutePuppyWithRose(ctx, x, y, scale, isWalking, walkCycle, delivered) {
+            const bobY = isWalking ? Math.abs(Math.sin(walkCycle)) * -5 : Math.sin(performance.now() * 0.004) * -1.8;
+            const legSwing = isWalking ? Math.sin(walkCycle) * 0.42 : 0;
+            const tailWag = Math.sin(performance.now() * (delivered ? 0.018 : 0.011)) * 0.45;
+
+            ctx.save();
+            ctx.translate(x, y + bobY);
+            ctx.scale(scale, scale);
+
+            // Sombra suave no chão
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(0, 22 - bobY, 28, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rabinho abanando
+            ctx.save();
+            ctx.translate(-24, -2);
+            ctx.rotate(-0.4 + tailWag);
+            ctx.fillStyle = '#d99b66';
+            ctx.beginPath();
+            ctx.ellipse(-7, -6, 9, 4.5, -0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Patinhas traseiras
+            drawPuppyLeg(ctx, -14, 10, -legSwing, '#c4834d');
+            drawPuppyLeg(ctx, 11, 10, legSwing, '#c4834d');
+
+            // Corpinho fofo (caramelo claro)
+            ctx.fillStyle = '#f2be8c';
+            ctx.beginPath();
+            ctx.ellipse(-2, 4, 23, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Barriguinha creme
+            ctx.fillStyle = '#fff1df';
+            ctx.beginPath();
+            ctx.ellipse(2, 8, 15, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Patinhas dianteiras
+            drawPuppyLeg(ctx, -10, 11, legSwing, '#f2be8c');
+            drawPuppyLeg(ctx, 14, 11, -legSwing, '#f2be8c');
+
+            // Coleira rosa neon com pingente de coração
+            ctx.strokeStyle = '#ff2a85';
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.arc(13, -5, 11, 0.65, 2.25);
+            ctx.stroke();
+
+            // Pingente dourado
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.arc(19, 4, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cabeça do cachorrinho
+            ctx.save();
+            ctx.translate(16, -15);
+            ctx.rotate(delivered ? -0.08 : Math.sin(walkCycle * 0.5) * 0.04);
+
+            // Orelha esquerda (fundo)
+            ctx.fillStyle = '#b8733d';
+            ctx.beginPath();
+            ctx.ellipse(-6, -6, 7, 13, 0.35, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Formato principal da cabeça
+            ctx.fillStyle = '#f5c696';
+            ctx.beginPath();
+            ctx.arc(0, 0, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Focinho creme
+            ctx.fillStyle = '#fff4e6';
+            ctx.beginPath();
+            ctx.ellipse(10, 4, 9.5, 7.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bochechinha rosada
+            ctx.fillStyle = 'rgba(255, 92, 168, 0.45)';
+            ctx.beginPath();
+            ctx.arc(4, 4, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Olhinho brilhante e fofo
+            ctx.fillStyle = '#1d1128';
+            ctx.beginPath();
+            ctx.arc(5, -3, 3.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Brilho no olho
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(6, -4.1, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Narizinho preto
+            ctx.fillStyle = '#1d1128';
+            ctx.beginPath();
+            ctx.ellipse(17.5, 1.5, 3.2, 2.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Orelha direita caída (frente)
+            ctx.fillStyle = '#c97e44';
+            ctx.beginPath();
+            ctx.ellipse(-5, 1, 7.5, 13.5, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ROSA VERMELHA NA BOCA DO CACHORRINHO
+            ctx.save();
+            ctx.translate(15, 7);
+            ctx.rotate(delivered ? -0.15 : -0.05);
+
+            // Caule verde
+            ctx.strokeStyle = '#2ec47a';
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-4, 1);
+            ctx.quadraticCurveTo(10, -2, 24, -7);
+            ctx.stroke();
+
+            // Folhinha verde no caule
+            ctx.fillStyle = '#2ec47a';
+            ctx.beginPath();
+            ctx.ellipse(11, -3, 4.8, 2.3, -0.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Botão da rosa vermelha
+            ctx.translate(25, -8);
+            ctx.shadowColor = '#ff2a85';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#e6194b';
+            ctx.beginPath();
+            ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Detalhe interno das pétalas da rosa
+            ctx.fillStyle = '#ff4d79';
+            ctx.beginPath();
+            ctx.arc(-1.5, -1.5, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#990026';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.5, 0.2, 2.5);
+            ctx.stroke();
+
+            ctx.restore(); // Fim da rosa
+            ctx.restore(); // Fim da cabeça
+            ctx.restore(); // Fim do cachorro
+        }
+
+        function drawPuppyLeg(ctx, x, y, angle, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(-3.8, 0, 7.6, 13, 3.8);
+            ctx.fill();
+
+            // Patinha branca na ponta
+            ctx.fillStyle = '#fff4e6';
+            ctx.beginPath();
+            ctx.ellipse(1, 12, 4.4, 2.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        /**
+         * Loop principal de renderização (60fps)
+         */
+        function render() {
+            ctx.clearRect(0, 0, state.width, state.height);
+
+            // Estrelinhas suaves piscando no fundo
+            const now = performance.now() * 0.0025;
+            for (const s of state.stars) {
+                const alpha = 0.2 + Math.abs(Math.sin(now + s.phase)) * 0.55;
+                ctx.fillStyle = `rgba(255, 194, 224, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x * state.width, s.y * state.height, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Desenha conforme a fase atual
+            if (state.phase === 'IDLE' || state.phase === 'SCANNING') {
+                drawRadar(1, 1);
+            } else if (state.phase === 'TRANSITION') {
+                const p = state.transitionProgress;
+                drawRadar(1 - p, 1 + p * 0.45);
+                drawDeliveryScene(p);
+            } else {
+                drawDeliveryScene(1);
+            }
+
+            // Partículas de explosão
+            for (const p of state.particles) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Mensagens flutuantes dos toques
+            for (const ft of state.floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = ft.alpha;
+                ctx.font = '700 15px "Quicksand", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#ff2a85';
+                ctx.shadowBlur = 10;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            // Chuva de corações e pétalas (Sprites pré-renderizados para 60fps suaves)
+            if (state.confetti.length > 0 && state.confettiSprites.length > 0) {
+                for (let i = 0; i < state.confetti.length; i++) {
+                    const c = state.confetti[i];
+                    const sprite = state.confettiSprites[c.spriteIndex];
+                    // Simula rotação 3D suave da pétala/coração no ar
+                    const flipScaleX = Math.max(0.28, Math.abs(Math.cos(c.flipPhase)));
+
+                    ctx.save();
+                    ctx.globalAlpha = c.alpha;
+                    ctx.translate(c.x, c.y);
+                    ctx.rotate(c.rot);
+                    ctx.scale(c.scale * flipScaleX, c.scale);
+                    ctx.drawImage(sprite, -24, -24);
+                    ctx.restore();
+                }
+            }
+        }
+
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        function gameLoop(timestamp) {
+            if (!state.lastTime) state.lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+            state.lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * ============================================================================
+         * EVENTOS DE INTERAÇÃO (TOQUE E CLIQUE)
+         * ============================================================================
+         */
+        function handleCanvasPointer(clientX, clientY) {
+            if (state.phase !== 'SCANNING' || !state.activeSignal) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const tapX = clientX - rect.left;
+            const tapY = clientY - rect.top;
+
+            const { cx, cy } = getRadarGeometry();
+            const sigX = cx + state.activeSignal.relX;
+            const sigY = cy + state.activeSignal.relY;
+
+            const dist = Math.hypot(tapX - sigX, tapY - sigY);
+            if (dist <= state.activeSignal.hitRadius * 1.35) {
+                handleSignalCapture(sigX, sigY);
+            }
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            sound.init();
+            handleCanvasPointer(e.clientX, e.clientY);
+        });
+
+        startBtn.addEventListener('click', startScanning);
+        replayBtn.addEventListener('click', resetGame);
+
+        audioToggle.addEventListener('click', () => {
+            sound.init();
+            const isMuted = sound.toggleMute();
+            iconSoundOn.classList.toggle('hidden', isMuted);
+            iconSoundOff.classList.toggle('hidden', !isMuted);
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        window.onload = function () {
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
